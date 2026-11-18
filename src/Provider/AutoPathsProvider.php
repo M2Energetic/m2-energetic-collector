@@ -6,9 +6,9 @@ namespace PCODE\M2EnergeticCollector\Provider;
 
 use PCODE\M2Energetic\Api\CollectMetadataInterface;
 use PCODE\M2Energetic\Model\Registry as EnergeticRegistry;
+use PCODE\M2Energetic\Provider\ProductLinkProductIdsProvider;
 use PCODE\M2Energetic\Traits\CollectTrait;
 use PCODE\M2Energetic\Traits\DeferredDependenciesTrait;
-use PCODE\M2EnergeticCollector\Provider\ProductLinkProductIdsProvider;
 use Symfony\Component\Console\Output\OutputInterface;
 
 class AutoPathsProvider
