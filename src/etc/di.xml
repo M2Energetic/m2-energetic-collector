@@ -44,8 +44,11 @@
         <arguments>
             <argument name="commands" xsi:type="array">
                 <item name="energetic-collector:collect-samples" xsi:type="object">PCODE\M2EnergeticCollector\Console\Command\CollectSamplesCommand</item>
+                <item name="energetic-collector:generate-schedules" xsi:type="object">PCODE\M2EnergeticCollector\Console\Command\GenerateSchedulesCommand</item>
                 <item name="energetic-collector:url-requester" xsi:type="object">PCODE\M2EnergeticCollector\Service\UrlRequester\UrlRequesterCommand</item>
             </argument>
         </arguments>
     </type>
+    <preference for="PCODE\M2EnergeticCollector\Service\ScheduleGenerationApiClient" type="PCODE\M2EnergeticCollector\Service\ScheduleGenerationApiClientHttp"/>
+    <preference for="PCODE\M2EnergeticCollector\Service\ScheduleGenerationTransportInterface" type="PCODE\M2EnergeticCollector\Service\ScheduleGenerationCurlClient"/>
 </config>
