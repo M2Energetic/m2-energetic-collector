@@ -45,8 +45,8 @@ class ScheduleGenerationService
 
     public function generate($jobId = null, $pollIntervalSeconds = 10, $maxPolls = self::MAX_STATUS_POLLS)
     {
-        if (null === $this->configProvider->getScheduleGenerationApiKey()) {
-            throw new RuntimeException('Missing energetic/schedule_generation_api_key in env.php.');
+        if (null === $this->configProvider->getApiKey()) {
+            throw new RuntimeException('Missing energetic/api_key in env.php.');
         }
         $varPath = $this->directoryList->getPath(DirectoryList::VAR_DIR);
         $customSchedulePath = $varPath . '/' . self::CUSTOM_SCHEDULE_DIRECTORY;

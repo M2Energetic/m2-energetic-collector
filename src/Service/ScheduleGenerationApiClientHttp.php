@@ -170,9 +170,9 @@ class ScheduleGenerationApiClientHttp implements ScheduleGenerationApiClient
 
         $requestHeaders = [];
         if ($this->isEnergeticApiUrl($url)) {
-            $apiKey = $this->configProvider->getScheduleGenerationApiKey();
+            $apiKey = $this->configProvider->getApiKey();
             if (!is_string($apiKey) || '' === trim($apiKey)) {
-                throw new RuntimeException('Missing energetic/schedule_generation_api_key in env.php.');
+                throw new RuntimeException('Missing energetic/api_key in env.php.');
             }
             $requestHeaders['Accept'] = 'application/json';
             $requestHeaders['X-Energetic-Api-Key'] = $apiKey;

@@ -81,8 +81,8 @@ class GenerateSchedulesCommand extends Command
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         $jobId = $input->getArgument(self::ARGUMENT_JOB_ID);
-        if (null === $this->configProvider->getScheduleGenerationApiKey()) {
-            $output->writeln('<error>Set energetic/schedule_generation_api_key in app/etc/env.php before generating schedules.</error>');
+        if (null === $this->configProvider->getApiKey()) {
+            $output->writeln('<error>Set energetic/api_key in app/etc/env.php before generating schedules.</error>');
             return 1;
         }
 
