@@ -21,6 +21,7 @@ class GenerateSchedulesCommand extends Command
     private const ARGUMENT_JOB_ID = 'job_id';
     private const OPTION_POLL_INTERVAL = 'poll-interval';
     private const OPTION_MAX_POLLS = 'max-polls';
+    private const OPTION_MAX_UNCHANGED_POLLS = 'max-unchanged-polls';
     private const OPTION_YES = 'yes';
 
     /**
@@ -53,7 +54,7 @@ class GenerateSchedulesCommand extends Command
     protected function configure()
     {
         $this->setName(self::COMMAND_NAME)
-            ->setDescription('Send collected samples to energetic-web and install generated schedules');
+            ->setDescription('Send collected samples to Energetic and install generated schedules');
 
         $this->addArgument(self::ARGUMENT_JOB_ID, InputArgument::OPTIONAL, 'Resume an existing schedule job');
         $this->addOption(
@@ -69,6 +70,13 @@ class GenerateSchedulesCommand extends Command
             InputOption::VALUE_REQUIRED,
             'Maximum number of job status checks',
             360
+        );
+        $this->addOption(
+            self::OPTION_MAX_UNCHANGED_POLLS,
+            null,
+            InputOption::VALUE_REQUIRED,
+            'Stop if an awaiting_upload or queued job remains unchanged for this many status checks',
+            3
         );
         $this->addOption(
             self::OPTION_YES,
@@ -88,8 +96,9 @@ class GenerateSchedulesCommand extends Command
 
         $pollInterval = $this->parseNonNegativeInteger($input->getOption(self::OPTION_POLL_INTERVAL));
         $maxPolls = $this->parsePositiveInteger($input->getOption(self::OPTION_MAX_POLLS));
-        if (null === $pollInterval || null === $maxPolls) {
-            $output->writeln('<error>Poll interval and max polls must be valid non-negative/positive integers.</error>');
+        $maxUnchangedPolls = $this->parsePositiveInteger($input->getOption(self::OPTION_MAX_UNCHANGED_POLLS));
+        if (null === $pollInterval || null === $maxPolls || null === $maxUnchangedPolls) {
+            $output->writeln('<error>Poll interval must be non-negative; max polls and max unchanged polls must be positive integers.</error>');
             return 1;
         }
 
@@ -112,7 +121,12 @@ class GenerateSchedulesCommand extends Command
         }
 
         try {
-            $result = $this->scheduleGenerationService->generate($jobId, $pollInterval, $maxPolls);
+            $result = $this->scheduleGenerationService->generate(
+                $jobId,
+                $pollInterval,
+                $maxPolls,
+                $maxUnchangedPolls
+            );
         } catch (Throwable $exception) {
             if (null !== $exception->getPrevious()) {
                 $output->writeln('<error>Schedule generation failed. ' . $exception->getMessage() . '</error>');

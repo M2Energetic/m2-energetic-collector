@@ -13,6 +13,7 @@ class ScheduleGenerationService
 {
     private const SAMPLE_DIRECTORY = 'energetic/samples';
     private const CUSTOM_SCHEDULE_DIRECTORY = 'energetic/schedules/custom';
+    private const MAX_UNCHANGED_STATUS_POLLS = 3;
     private const MAX_STATUS_POLLS = 360;
     private const MAX_ARCHIVE_COMPRESSED_BYTES = 100 * 1024 * 1024;
     private const MAX_ARCHIVE_UNCOMPRESSED_BYTES = 512 * 1024 * 1024;
@@ -43,7 +44,12 @@ class ScheduleGenerationService
         $this->apiClient = $apiClient;
     }
 
-    public function generate($jobId = null, $pollIntervalSeconds = 10, $maxPolls = self::MAX_STATUS_POLLS)
+    public function generate(
+        $jobId = null,
+        $pollIntervalSeconds = 10,
+        $maxPolls = self::MAX_STATUS_POLLS,
+        $maxUnchangedPolls = self::MAX_UNCHANGED_STATUS_POLLS
+    )
     {
         if (null === $this->configProvider->getApiKey()) {
             throw new RuntimeException('Missing energetic/api_key in env.php.');
@@ -94,7 +100,7 @@ class ScheduleGenerationService
         }
 
         try {
-            $job = $this->waitForCompletion($jobId, $pollIntervalSeconds, $maxPolls);
+            $job = $this->waitForCompletion($jobId, $pollIntervalSeconds, $maxPolls, $maxUnchangedPolls);
             $result = $this->apiClient->getScheduleResult($jobId);
             $downloadUrl = $result['download_url'] ?? null;
             if (!is_string($downloadUrl) || '' === $downloadUrl) {
@@ -130,7 +136,7 @@ class ScheduleGenerationService
         );
     }
 
-    private function waitForCompletion($jobId, $pollIntervalSeconds, $maxPolls)
+    private function waitForCompletion($jobId, $pollIntervalSeconds, $maxPolls, $maxUnchangedPolls)
     {
         if (!is_int($pollIntervalSeconds) || $pollIntervalSeconds < 0) {
             throw new RuntimeException('Poll interval must be a non-negative integer.');
@@ -138,7 +144,12 @@ class ScheduleGenerationService
         if (!is_int($maxPolls) || $maxPolls < 1) {
             throw new RuntimeException('Maximum schedule status polls must be a positive integer.');
         }
+        if (!is_int($maxUnchangedPolls) || $maxUnchangedPolls < 1) {
+            throw new RuntimeException('Maximum unchanged schedule status polls must be a positive integer.');
+        }
 
+        $previousState = null;
+        $unchangedPolls = 0;
         for ($attempt = 0; $attempt < $maxPolls; ++$attempt) {
             $job = $this->apiClient->getScheduleJob($jobId);
             $this->requireMatchingJobId($job, $jobId);
@@ -152,6 +163,27 @@ class ScheduleGenerationService
             }
             if (!in_array($status, ['awaiting_upload', 'queued', 'running'], true)) {
                 throw new RuntimeException('Schedule API returned an unknown job status.');
+            }
+            $currentState = [
+                'status' => $status,
+                'updated_at' => $job['updated_at'] ?? null,
+            ];
+            $canDetectStalledState = in_array($status, ['awaiting_upload', 'queued'], true);
+            if ($canDetectStalledState && $currentState === $previousState) {
+                ++$unchangedPolls;
+                if ($unchangedPolls >= $maxUnchangedPolls) {
+                    throw new RuntimeException(
+                        sprintf(
+                            'Schedule job %s status remained %s without updates across %d polls.',
+                            $jobId,
+                            $status,
+                            $unchangedPolls
+                        )
+                    );
+                }
+            } else {
+                $previousState = $currentState;
+                $unchangedPolls = $canDetectStalledState ? 1 : 0;
             }
             if ($attempt + 1 < $maxPolls && $pollIntervalSeconds > 0) {
                 sleep($pollIntervalSeconds);
