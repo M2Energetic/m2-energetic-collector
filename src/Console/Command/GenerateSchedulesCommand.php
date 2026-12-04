@@ -19,9 +19,6 @@ class GenerateSchedulesCommand extends Command
 {
     private const COMMAND_NAME = 'energetic-collector:generate-schedules';
     private const ARGUMENT_JOB_ID = 'job_id';
-    private const OPTION_POLL_INTERVAL = 'poll-interval';
-    private const OPTION_MAX_POLLS = 'max-polls';
-    private const OPTION_MAX_UNCHANGED_POLLS = 'max-unchanged-polls';
     private const OPTION_YES = 'yes';
 
     /**
@@ -58,27 +55,6 @@ class GenerateSchedulesCommand extends Command
 
         $this->addArgument(self::ARGUMENT_JOB_ID, InputArgument::OPTIONAL, 'Resume an existing schedule job');
         $this->addOption(
-            self::OPTION_POLL_INTERVAL,
-            null,
-            InputOption::VALUE_REQUIRED,
-            'Seconds between job status checks',
-            10
-        );
-        $this->addOption(
-            self::OPTION_MAX_POLLS,
-            null,
-            InputOption::VALUE_REQUIRED,
-            'Maximum number of job status checks',
-            360
-        );
-        $this->addOption(
-            self::OPTION_MAX_UNCHANGED_POLLS,
-            null,
-            InputOption::VALUE_REQUIRED,
-            'Stop if an awaiting_upload or queued job remains unchanged for this many status checks',
-            3
-        );
-        $this->addOption(
             self::OPTION_YES,
             'y',
             InputOption::VALUE_NONE,
@@ -91,14 +67,6 @@ class GenerateSchedulesCommand extends Command
         $jobId = $input->getArgument(self::ARGUMENT_JOB_ID);
         if (null === $this->configProvider->getApiKey()) {
             $output->writeln('<error>Set energetic/api_key in app/etc/env.php before generating schedules.</error>');
-            return 1;
-        }
-
-        $pollInterval = $this->parseNonNegativeInteger($input->getOption(self::OPTION_POLL_INTERVAL));
-        $maxPolls = $this->parsePositiveInteger($input->getOption(self::OPTION_MAX_POLLS));
-        $maxUnchangedPolls = $this->parsePositiveInteger($input->getOption(self::OPTION_MAX_UNCHANGED_POLLS));
-        if (null === $pollInterval || null === $maxPolls || null === $maxUnchangedPolls) {
-            $output->writeln('<error>Poll interval must be non-negative; max polls and max unchanged polls must be positive integers.</error>');
             return 1;
         }
 
@@ -121,12 +89,75 @@ class GenerateSchedulesCommand extends Command
         }
 
         try {
-            $result = $this->scheduleGenerationService->generate(
-                $jobId,
-                $pollInterval,
-                $maxPolls,
-                $maxUnchangedPolls
-            );
+            $progressBar = $this->createProgressBar($output);
+            $sampleProgressStartedAt = null;
+            $lastPrintedProgress = null;
+            $reportProgress = function (array $progress) use (
+                $output,
+                $progressBar,
+                &$sampleProgressStartedAt,
+                &$lastPrintedProgress
+            ) {
+                $phase = (string) ($progress['phase'] ?? 'working');
+                $completed = $progress['completed'] ?? null;
+                $total = $progress['total'] ?? null;
+                $lastCompletedItem = $progress['last_completed_item'] ?? null;
+                $message = $this->progressMessage($phase, $completed, $total, $lastCompletedItem);
+
+                if (is_int($completed) && is_int($total) && $total > 0) {
+                    if ('processing_samples' !== $phase) {
+                        $sampleProgressStartedAt = null;
+                    } elseif ($completed > 0 && null === $sampleProgressStartedAt) {
+                        $sampleProgressStartedAt = microtime(true);
+                    }
+                    if (null !== $progressBar) {
+                        $progressBar->setMaxSteps($total);
+                        $progressBar->setProgress(min($completed, $total));
+                    }
+                    if (
+                        'processing_samples' === $phase
+                        && $completed >= 2
+                        && $completed < $total
+                        && null !== $sampleProgressStartedAt
+                    ) {
+                        $etaSeconds = (int) round(
+                            (microtime(true) - $sampleProgressStartedAt)
+                            / ($completed - 1)
+                            * ($total - $completed)
+                        );
+                        $message .= sprintf(' (approx. %s remaining)', $this->formatDuration($etaSeconds));
+                    }
+                    if (null !== $progressBar) {
+                        $progressBar->setFormat('%message% [%bar%] %current%/%max%');
+                    }
+                } else {
+                    if (null !== $progressBar) {
+                        $progressBar->setFormat('%message%');
+                    }
+                    $sampleProgressStartedAt = null;
+                }
+                if (null !== $progressBar) {
+                    $progressBar->setMessage($message);
+                }
+
+                if (null !== $progressBar && $output->isDecorated()) {
+                    $progressBar->display();
+                    return;
+                }
+
+                $fingerprint = [$phase, $completed, $total, $lastCompletedItem];
+                if ($fingerprint !== $lastPrintedProgress) {
+                    $output->writeln($message);
+                    $lastPrintedProgress = $fingerprint;
+                }
+            };
+            $result = $this->scheduleGenerationService->generate($jobId, $reportProgress);
+            if (null !== $progressBar) {
+                $progressBar->finish();
+            }
+            if (null !== $progressBar && $output->isDecorated()) {
+                $output->writeln('');
+            }
         } catch (Throwable $exception) {
             if (null !== $exception->getPrevious()) {
                 $output->writeln('<error>Schedule generation failed. ' . $exception->getMessage() . '</error>');
@@ -166,20 +197,76 @@ class GenerateSchedulesCommand extends Command
         return $this->getHelper('question')->ask($input, $output, $question);
     }
 
-    private function parseNonNegativeInteger($value)
+    private function progressMessage($phase, $completed, $total, $lastCompletedItem)
     {
-        $value = (string) $value;
-        if (!preg_match('/^(0|[1-9][0-9]*)$/', $value)) {
+        $messages = [
+            'compressing_samples' => 'Compressing samples',
+            'creating_schedule_job' => 'Creating schedule job',
+            'uploading_samples' => 'Uploading samples',
+            'awaiting_upload' => 'Waiting for sample upload',
+            'queued' => 'Waiting for a worker',
+            'running' => 'Worker started',
+            'worker_complete' => 'Worker complete',
+            'starting_worker' => 'Worker started; waiting for progress',
+            'preparing_input' => 'Preparing input',
+            'computing_concepts' => 'Computing concepts',
+            'processing_samples' => 'Processing samples',
+            'packaging_result' => 'Packaging result',
+            'uploading_result' => 'Uploading result',
+            'downloading_result' => 'Downloading schedules',
+            'installing_schedules' => 'Installing schedules',
+        ];
+        $message = $messages[$phase] ?? ucfirst(str_replace('_', ' ', $phase));
+        if (is_int($completed) && is_int($total) && $total > 0) {
+            $message .= sprintf(
+                ' (%d/%d)',
+                min($completed, $total),
+                $total
+            );
+        }
+
+        if (is_string($lastCompletedItem) && '' !== $lastCompletedItem) {
+            $safeLabel = str_replace(['<', '>'], ['‹', '›'], $lastCompletedItem);
+            $safeLabel = preg_replace('/[\x00-\x1F\x7F]|\xC2[\x80-\x9F]/', '', $safeLabel);
+            $message .= ' — last completed: ' . basename($safeLabel);
+        }
+
+        return $message;
+    }
+
+    private function createProgressBar(OutputInterface $output)
+    {
+        $className = 'Symfony\\Component\\Console\\Helper\\ProgressBar';
+        if (!class_exists($className)) {
             return null;
         }
 
-        return (int) $value;
+        $progressBarReflection = new \ReflectionClass($className);
+        foreach (['setMaxSteps', 'setProgress'] as $methodName) {
+            if (!$progressBarReflection->hasMethod($methodName)
+                || !$progressBarReflection->getMethod($methodName)->isPublic()
+            ) {
+                return null;
+            }
+        }
+
+        $progressBar = new $className($output);
+        $progressBar->setFormat('%message%');
+        $progressBar->start();
+
+        return $progressBar;
     }
 
-    private function parsePositiveInteger($value)
+    private function formatDuration($seconds)
     {
-        $parsed = $this->parseNonNegativeInteger($value);
+        $hours = (int) floor($seconds / 3600);
+        $minutes = (int) floor(($seconds % 3600) / 60);
+        $remainingSeconds = $seconds % 60;
 
-        return null !== $parsed && $parsed > 0 ? $parsed : null;
+        if ($hours > 0) {
+            return sprintf('%dh %dm', $hours, $minutes);
+        }
+
+        return sprintf('%dm %02ds', $minutes, $remainingSeconds);
     }
 }

@@ -13,8 +13,10 @@ class ScheduleGenerationService
 {
     private const SAMPLE_DIRECTORY = 'energetic/samples';
     private const CUSTOM_SCHEDULE_DIRECTORY = 'energetic/schedules/custom';
-    private const MAX_UNCHANGED_STATUS_POLLS = 3;
-    private const MAX_STATUS_POLLS = 360;
+    private const MAX_STATUS_WAIT_SECONDS = 21600;
+    private const QUEUED_POLL_INTERVAL_START_SECONDS = 3;
+    private const QUEUED_POLL_INTERVAL_MAX_SECONDS = 15;
+    private const RUNNING_POLL_INTERVAL_SECONDS = 2;
     private const MAX_ARCHIVE_COMPRESSED_BYTES = 100 * 1024 * 1024;
     private const MAX_ARCHIVE_UNCOMPRESSED_BYTES = 512 * 1024 * 1024;
     private const MAX_ARCHIVE_ENTRIES = 10000;
@@ -46,9 +48,7 @@ class ScheduleGenerationService
 
     public function generate(
         $jobId = null,
-        $pollIntervalSeconds = 10,
-        $maxPolls = self::MAX_STATUS_POLLS,
-        $maxUnchangedPolls = self::MAX_UNCHANGED_STATUS_POLLS
+        ?callable $progressCallback = null
     )
     {
         if (null === $this->configProvider->getApiKey()) {
@@ -63,7 +63,9 @@ class ScheduleGenerationService
         if (null === $jobId || '' === $jobId) {
             $archivePath = $temporaryDirectory . '/samples-' . bin2hex(random_bytes(8)) . '.zip';
             try {
+                $this->notifyProgress($progressCallback, $jobId, 'compressing_samples');
                 $this->createSamplesArchive($varPath . '/' . self::SAMPLE_DIRECTORY, $archivePath);
+                $this->notifyProgress($progressCallback, $jobId, 'creating_schedule_job');
                 $job = $this->apiClient->createScheduleJob(bin2hex(random_bytes(16)));
                 $jobId = $this->requireJobId($job);
                 if (($job['status'] ?? null) === 'awaiting_upload') {
@@ -80,6 +82,7 @@ class ScheduleGenerationService
                         throw new RuntimeException('Schedule API returned an incomplete upload contract.');
                     }
                     try {
+                        $this->notifyProgress($progressCallback, $jobId, 'uploading_samples');
                         $this->apiClient->uploadSamplesArchive(
                             $uploadUrl,
                             $uploadFields,
@@ -120,11 +123,10 @@ class ScheduleGenerationService
         try {
             $job = $this->waitForCompletion(
                 $jobId,
-                $pollIntervalSeconds,
-                $maxPolls,
-                $maxUnchangedPolls,
+                $progressCallback,
                 $initialJob
             );
+            $this->notifyProgress($progressCallback, $jobId, 'downloading_result', $job);
             $result = $this->apiClient->getScheduleResult($jobId);
             $downloadUrl = $result['download_url'] ?? null;
             if (!is_string($downloadUrl) || '' === $downloadUrl) {
@@ -134,6 +136,7 @@ class ScheduleGenerationService
             $resultArchivePath = $temporaryDirectory . '/schedules-' . $jobId . '-' . bin2hex(random_bytes(6)) . '.zip';
             try {
                 $this->apiClient->downloadScheduleResult($downloadUrl, $resultArchivePath);
+                $this->notifyProgress($progressCallback, $jobId, 'installing_schedules', $job);
                 $this->extractSchedules($resultArchivePath, $customSchedulePath);
             } finally {
                 if (is_file($resultArchivePath)) {
@@ -160,27 +163,29 @@ class ScheduleGenerationService
         );
     }
 
-    private function waitForCompletion($jobId, $pollIntervalSeconds, $maxPolls, $maxUnchangedPolls, $initialJob = null)
+    private function waitForCompletion($jobId, ?callable $progressCallback = null, $initialJob = null)
     {
-        if (!is_int($pollIntervalSeconds) || $pollIntervalSeconds < 0) {
-            throw new RuntimeException('Poll interval must be a non-negative integer.');
-        }
-        if (!is_int($maxPolls) || $maxPolls < 1) {
-            throw new RuntimeException('Maximum schedule status polls must be a positive integer.');
-        }
-        if (!is_int($maxUnchangedPolls) || $maxUnchangedPolls < 1) {
-            throw new RuntimeException('Maximum unchanged schedule status polls must be a positive integer.');
-        }
+        $deadline = microtime(true) + self::MAX_STATUS_WAIT_SECONDS;
+        $queuedPollInterval = self::QUEUED_POLL_INTERVAL_START_SECONDS;
+        $job = $initialJob;
+        while (true) {
+            if (microtime(true) >= $deadline) {
+                throw new RuntimeException(
+                    sprintf(
+                        'Stopped waiting after %d hours for schedule job %s. The job was not cancelled.',
+                        (int) (self::MAX_STATUS_WAIT_SECONDS / 3600),
+                        $jobId
+                    )
+                );
+            }
 
-        $previousState = null;
-        $unchangedPolls = 0;
-        for ($attempt = 0; $attempt < $maxPolls; ++$attempt) {
-            $job = 0 === $attempt && is_array($initialJob)
-                ? $initialJob
-                : $this->apiClient->getScheduleJob($jobId);
+            if (!is_array($job)) {
+                $job = $this->apiClient->getScheduleJob($jobId);
+            }
             $this->requireMatchingJobId($job, $jobId);
             $status = $job['status'] ?? null;
             if ('completed' === $status) {
+                $this->notifyProgress($progressCallback, $jobId, 'worker_complete', $job);
                 return $job;
             }
             if ('failed' === $status) {
@@ -190,33 +195,45 @@ class ScheduleGenerationService
             if (!in_array($status, ['awaiting_upload', 'queued', 'running'], true)) {
                 throw new RuntimeException('Schedule API returned an unknown job status.');
             }
-            $currentState = [
-                'status' => $status,
-                'updated_at' => $job['updated_at'] ?? null,
-            ];
-            $canDetectStalledState = in_array($status, ['awaiting_upload', 'queued'], true);
-            if ($canDetectStalledState && $currentState === $previousState) {
-                ++$unchangedPolls;
-                if ($unchangedPolls >= $maxUnchangedPolls) {
-                    throw new RuntimeException(
-                        sprintf(
-                            'Schedule job %s status remained %s without updates across %d polls.',
-                            $jobId,
-                            $status,
-                            $unchangedPolls
-                        )
-                    );
-                }
+
+            $remoteProgress = $job['progress'] ?? null;
+            $phase = is_array($remoteProgress) && !empty($remoteProgress['phase'])
+                ? $remoteProgress['phase']
+                : ('running' === $status ? 'starting_worker' : $status);
+            $this->notifyProgress($progressCallback, $jobId, $phase, $job);
+            $job = null;
+
+            if (in_array($status, ['awaiting_upload', 'queued'], true)) {
+                usleep($queuedPollInterval * 1000000);
+                $queuedPollInterval = min(
+                    self::QUEUED_POLL_INTERVAL_MAX_SECONDS,
+                    $queuedPollInterval * 2
+                );
             } else {
-                $previousState = $currentState;
-                $unchangedPolls = $canDetectStalledState ? 1 : 0;
-            }
-            if ($attempt + 1 < $maxPolls && $pollIntervalSeconds > 0) {
-                sleep($pollIntervalSeconds);
+                usleep(self::RUNNING_POLL_INTERVAL_SECONDS * 1000000);
+                $queuedPollInterval = self::QUEUED_POLL_INTERVAL_START_SECONDS;
             }
         }
+    }
 
-        throw new RuntimeException(sprintf('Timed out waiting for schedule job %s.', $jobId));
+    private function notifyProgress(?callable $progressCallback, $jobId, $phase, ?array $job = null)
+    {
+        if (null === $progressCallback) {
+            return;
+        }
+
+        $progress = is_array($job['progress'] ?? null) ? $job['progress'] : [];
+        $progressCallback([
+            'job_id' => $jobId,
+            'status' => $job['status'] ?? null,
+            'phase' => 'completed' === ($job['status'] ?? null)
+                ? 'worker_complete'
+                : ($progress['phase'] ?? $phase),
+            'completed' => $progress['completed'] ?? null,
+            'total' => $progress['total'] ?? null,
+            'last_completed_item' => $progress['last_completed_item'] ?? null,
+            'updated_at' => $progress['updated_at'] ?? null,
+        ]);
     }
 
     private function createSamplesArchive($samplesDirectory, $archivePath)
