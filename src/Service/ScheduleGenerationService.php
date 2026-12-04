@@ -58,6 +58,7 @@ class ScheduleGenerationService
         $customSchedulePath = $varPath . '/' . self::CUSTOM_SCHEDULE_DIRECTORY;
         $temporaryDirectory = $varPath . '/energetic/schedule-generation';
         $this->ensureDirectory($temporaryDirectory);
+        $initialJob = null;
 
         if (null === $jobId || '' === $jobId) {
             $archivePath = $temporaryDirectory . '/samples-' . bin2hex(random_bytes(8)) . '.zip';
@@ -85,9 +86,16 @@ class ScheduleGenerationService
                             $archivePath,
                             $uploadMethod
                         );
-                        $this->apiClient->completeScheduleJob($jobId);
+                        $initialJob = $this->apiClient->completeScheduleJob($jobId);
+                        $this->requireMatchingJobId($initialJob, $jobId);
                     } catch (\Throwable $exception) {
                         throw $this->addResumeInstructions($jobId, $exception);
+                    }
+                } else {
+                    $initialJob = $job;
+                    if ('queued' === ($initialJob['status'] ?? null)) {
+                        $initialJob = $this->apiClient->completeScheduleJob($jobId);
+                        $this->requireMatchingJobId($initialJob, $jobId);
                     }
                 }
             } finally {
@@ -97,10 +105,26 @@ class ScheduleGenerationService
             }
         } else {
             $this->validateJobId($jobId);
+            try {
+                $initialJob = $this->apiClient->getScheduleJob($jobId);
+                $this->requireMatchingJobId($initialJob, $jobId);
+                if ('queued' === ($initialJob['status'] ?? null)) {
+                    $initialJob = $this->apiClient->completeScheduleJob($jobId);
+                    $this->requireMatchingJobId($initialJob, $jobId);
+                }
+            } catch (\Throwable $exception) {
+                throw $this->addResumeInstructions($jobId, $exception);
+            }
         }
 
         try {
-            $job = $this->waitForCompletion($jobId, $pollIntervalSeconds, $maxPolls, $maxUnchangedPolls);
+            $job = $this->waitForCompletion(
+                $jobId,
+                $pollIntervalSeconds,
+                $maxPolls,
+                $maxUnchangedPolls,
+                $initialJob
+            );
             $result = $this->apiClient->getScheduleResult($jobId);
             $downloadUrl = $result['download_url'] ?? null;
             if (!is_string($downloadUrl) || '' === $downloadUrl) {
@@ -136,7 +160,7 @@ class ScheduleGenerationService
         );
     }
 
-    private function waitForCompletion($jobId, $pollIntervalSeconds, $maxPolls, $maxUnchangedPolls)
+    private function waitForCompletion($jobId, $pollIntervalSeconds, $maxPolls, $maxUnchangedPolls, $initialJob = null)
     {
         if (!is_int($pollIntervalSeconds) || $pollIntervalSeconds < 0) {
             throw new RuntimeException('Poll interval must be a non-negative integer.');
@@ -151,7 +175,9 @@ class ScheduleGenerationService
         $previousState = null;
         $unchangedPolls = 0;
         for ($attempt = 0; $attempt < $maxPolls; ++$attempt) {
-            $job = $this->apiClient->getScheduleJob($jobId);
+            $job = 0 === $attempt && is_array($initialJob)
+                ? $initialJob
+                : $this->apiClient->getScheduleJob($jobId);
             $this->requireMatchingJobId($job, $jobId);
             $status = $job['status'] ?? null;
             if ('completed' === $status) {
@@ -213,20 +239,32 @@ class ScheduleGenerationService
                 new \RecursiveDirectoryIterator($samplesDirectory, \FilesystemIterator::SKIP_DOTS),
                 \RecursiveIteratorIterator::LEAVES_ONLY
             );
-            $filesAdded = 0;
+            $sampleFilesAdded = 0;
+            $metadataTablesAdded = false;
             foreach ($iterator as $file) {
+                $relativePath = substr($file->getPathname(), strlen(rtrim($samplesDirectory, DIRECTORY_SEPARATOR)) + 1);
+                $relativePath = str_replace(DIRECTORY_SEPARATOR, '/', $relativePath);
+                $isMetadataTables = 'metadata_tables.yaml' === strtolower($file->getFilename());
                 if (!$file->isFile() || $file->isLink()) {
                     continue;
                 }
-                $relativePath = substr($file->getPathname(), strlen(rtrim($samplesDirectory, DIRECTORY_SEPARATOR)) + 1);
-                $relativePath = str_replace(DIRECTORY_SEPARATOR, '/', $relativePath);
+                if ($isMetadataTables && 'metadata_tables.yaml' !== $relativePath) {
+                    continue;
+                }
+                if (!$isMetadataTables && !$this->isYamlSample($file->getFilename())) {
+                    continue;
+                }
                 if (false === $archive->addFile($file->getPathname(), $relativePath)) {
                     throw new RuntimeException(sprintf('Could not add sample file to archive: %s', $relativePath));
                 }
-                ++$filesAdded;
+                if ($isMetadataTables) {
+                    $metadataTablesAdded = true;
+                } else {
+                    ++$sampleFilesAdded;
+                }
             }
-            if (0 === $filesAdded) {
-                throw new RuntimeException('Samples directory contains no regular files.');
+            if (0 === $sampleFilesAdded || !$metadataTablesAdded) {
+                throw new RuntimeException('Samples archive requires YAML samples and a root-level metadata_tables.yaml.');
             }
         } catch (\Throwable $exception) {
             $archive->close();
@@ -243,6 +281,12 @@ class ScheduleGenerationService
             unlink($archivePath);
             throw new RuntimeException('Samples archive exceeds 100 MiB.');
         }
+    }
+
+    private function isYamlSample($filename)
+    {
+        return is_string($filename)
+            && 1 === preg_match('/\.(yaml|yml)$/i', $filename);
     }
 
     private function extractSchedules($archivePath, $customSchedulePath)

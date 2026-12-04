@@ -46,7 +46,8 @@ class ScheduleGenerationApiClientHttp implements ScheduleGenerationApiClient
             'POST',
             '/api/schedules',
             '{}',
-            ['Idempotency-Key' => $idempotencyKey]
+            ['Idempotency-Key' => $idempotencyKey],
+            'Schedule job creation'
         );
     }
 
@@ -80,7 +81,15 @@ class ScheduleGenerationApiClientHttp implements ScheduleGenerationApiClient
             if (false === $archiveContents) {
                 throw new RuntimeException('Could not read samples archive.');
             }
-            $this->requestRaw('PUT', $uploadUrl, $archiveContents, $uploadFields, [204]);
+            $this->requestRaw(
+                'PUT',
+                $uploadUrl,
+                $archiveContents,
+                $uploadFields,
+                [204],
+                self::HTTP_TIMEOUT,
+                'Development samples upload'
+            );
 
             return;
         }
@@ -110,23 +119,43 @@ class ScheduleGenerationApiClientHttp implements ScheduleGenerationApiClient
             $uploadUrl,
             $body,
             ['Content-Type' => 'multipart/form-data; boundary=' . $boundary],
-            [200, 201, 204]
+            [200, 201, 204],
+            self::HTTP_TIMEOUT,
+            'S3 samples upload'
         );
     }
 
     public function completeScheduleJob($jobId)
     {
-        return $this->requestJson('POST', '/api/schedules/' . rawurlencode($jobId) . '/complete', '{}');
+        return $this->requestJson(
+            'POST',
+            '/api/schedules/' . rawurlencode($jobId) . '/complete',
+            '{}',
+            [],
+            'Schedule job completion'
+        );
     }
 
     public function getScheduleJob($jobId)
     {
-        return $this->requestJson('GET', '/api/schedules/' . rawurlencode($jobId));
+        return $this->requestJson(
+            'GET',
+            '/api/schedules/' . rawurlencode($jobId),
+            null,
+            [],
+            'Schedule job status check'
+        );
     }
 
     public function getScheduleResult($jobId)
     {
-        return $this->requestJson('GET', '/api/schedules/' . rawurlencode($jobId) . '/result');
+        return $this->requestJson(
+            'GET',
+            '/api/schedules/' . rawurlencode($jobId) . '/result',
+            null,
+            [],
+            'Schedule result request'
+        );
     }
 
     public function downloadScheduleResult($downloadUrl, $destinationPath)
@@ -134,7 +163,15 @@ class ScheduleGenerationApiClientHttp implements ScheduleGenerationApiClient
         if (is_string($downloadUrl) && 0 === strpos($downloadUrl, '/')) {
             $downloadUrl = $this->apiOrigin . $downloadUrl;
         }
-        $response = $this->requestRaw('GET', $downloadUrl, null, [], [200], self::DOWNLOAD_TIMEOUT);
+        $response = $this->requestRaw(
+            'GET',
+            $downloadUrl,
+            null,
+            [],
+            [200],
+            self::DOWNLOAD_TIMEOUT,
+            'Schedule result download'
+        );
         if (strlen($response['body']) > self::MAX_RESULT_ARCHIVE_BYTES) {
             throw new RuntimeException('Schedule result archive exceeds 100 MiB.');
         }
@@ -148,9 +185,17 @@ class ScheduleGenerationApiClientHttp implements ScheduleGenerationApiClient
         }
     }
 
-    private function requestJson($method, $path, $body = null, array $headers = [])
+    private function requestJson($method, $path, $body = null, array $headers = [], $operation = 'Energetic API request')
     {
-        $response = $this->requestRaw($method, $this->apiOrigin . $path, $body, $headers, [200, 201, 202]);
+        $response = $this->requestRaw(
+            $method,
+            $this->apiOrigin . $path,
+            $body,
+            $headers,
+            [200, 201, 202],
+            self::HTTP_TIMEOUT,
+            $operation
+        );
         $decoded = json_decode($response['body'], true);
         if (JSON_ERROR_NONE !== json_last_error() || !is_array($decoded)) {
             throw new RuntimeException('energetic-web returned invalid JSON.');
@@ -159,7 +204,15 @@ class ScheduleGenerationApiClientHttp implements ScheduleGenerationApiClient
         return $decoded;
     }
 
-    private function requestRaw($method, $url, $body = null, array $headers = [], array $expectedStatuses = [200], $timeout = self::HTTP_TIMEOUT)
+    private function requestRaw(
+        $method,
+        $url,
+        $body = null,
+        array $headers = [],
+        array $expectedStatuses = [200],
+        $timeout = self::HTTP_TIMEOUT,
+        $operation = 'Energetic HTTP request'
+    )
     {
         if (!is_string($url) || '' === $url) {
             throw new RuntimeException('Request URL is empty.');
@@ -203,7 +256,11 @@ class ScheduleGenerationApiClientHttp implements ScheduleGenerationApiClient
             $details = json_decode($response, true);
             $message = is_array($details) && isset($details['message'])
                 ? (string) $details['message']
-                : sprintf('HTTP %d response from energetic-web.', $status);
+                : sprintf(
+                    '%s returned HTTP %d.',
+                    $operation,
+                    $status
+                );
             throw new RuntimeException($message);
         }
         return ['status' => $status, 'body' => $response];
