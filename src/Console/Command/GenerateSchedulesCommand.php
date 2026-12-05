@@ -128,6 +128,9 @@ class GenerateSchedulesCommand extends Command
                         if (
                             $completed >= 4
                             && $completed < $total
+                            && !(is_string($lastCompletedItem)
+                                && 0 === strpos($lastCompletedItem, 'Generated concept request')
+                            )
                             && null !== $conceptProgressStartedAt
                             && $completed - $conceptProgressStartedAt['completed'] >= 3
                         ) {
