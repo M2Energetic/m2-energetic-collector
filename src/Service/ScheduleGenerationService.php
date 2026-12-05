@@ -56,8 +56,29 @@ class ScheduleGenerationService
         }
         $varPath = $this->directoryList->getPath(DirectoryList::VAR_DIR);
         $customSchedulePath = $varPath . '/' . self::CUSTOM_SCHEDULE_DIRECTORY;
-        $temporaryDirectory = $varPath . '/energetic/schedule-generation';
-        $this->ensureDirectory($temporaryDirectory);
+        $temporaryBaseDirectory = $varPath . '/energetic/schedule-generation';
+        $temporaryDirectory = $this->createTemporaryDirectory($temporaryBaseDirectory);
+        try {
+            return $this->generateInTemporaryDirectory(
+                $jobId,
+                $progressCallback,
+                $varPath,
+                $customSchedulePath,
+                $temporaryDirectory
+            );
+        } finally {
+            $this->removeDirectory($temporaryDirectory);
+            $this->removeEmptyDirectory($temporaryBaseDirectory);
+        }
+    }
+
+    private function generateInTemporaryDirectory(
+        $jobId,
+        ?callable $progressCallback,
+        $varPath,
+        $customSchedulePath,
+        $temporaryDirectory
+    ) {
         $initialJob = null;
 
         if (null === $jobId || '' === $jobId) {
@@ -435,6 +456,19 @@ class ScheduleGenerationService
         }
     }
 
+    private function createTemporaryDirectory($basePath)
+    {
+        $this->ensureDirectory($basePath);
+        do {
+            $temporaryDirectory = $basePath . '/' . bin2hex(random_bytes(8));
+            if (mkdir($temporaryDirectory, 0775)) {
+                return $temporaryDirectory;
+            }
+        } while (is_dir($temporaryDirectory));
+
+        throw new RuntimeException(sprintf('Could not create directory: %s', $temporaryDirectory));
+    }
+
     private function removeDirectory($path)
     {
         if (!is_dir($path) || is_link($path)) {
@@ -452,6 +486,13 @@ class ScheduleGenerationService
             }
         }
         rmdir($path);
+    }
+
+    private function removeEmptyDirectory($path)
+    {
+        if (is_dir($path) && !is_link($path)) {
+            @rmdir($path);
+        }
     }
 
     private function requireJobId(array $job)
