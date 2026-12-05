@@ -247,6 +247,7 @@ class GenerateSchedulesCommand extends Command
             'worker_complete' => 'Worker complete',
             'starting_worker' => 'Worker started; waiting for progress',
             'preparing_input' => 'Preparing input',
+            'pre_generating_concepts' => 'Pre-generating concepts',
             'generating_concepts' => 'Generating concepts',
             'processing_samples' => 'Processing samples',
             'packaging_result' => 'Packaging result',
@@ -255,7 +256,13 @@ class GenerateSchedulesCommand extends Command
             'installing_schedules' => 'Installing schedules',
         ];
         $message = $messages[$phase] ?? ucfirst(str_replace('_', ' ', $phase));
-        if (is_int($completed) && is_int($total) && $total > 0) {
+        if ('pre_generating_concepts' === $phase && is_int($completed) && is_int($total) && $total > 0) {
+            $message .= sprintf(
+                ' (%d/%d)',
+                min($completed, $total),
+                $total
+            );
+        } elseif (is_int($completed) && is_int($total) && $total > 0) {
             $message .= sprintf(
                 ' (%d/%d)',
                 min($completed, $total),
@@ -266,7 +273,7 @@ class GenerateSchedulesCommand extends Command
         if (is_string($lastCompletedItem) && '' !== $lastCompletedItem) {
             $safeLabel = str_replace(['<', '>'], ['‹', '›'], $lastCompletedItem);
             $safeLabel = preg_replace('/[\x00-\x1F\x7F]|\xC2[\x80-\x9F]/', '', $safeLabel);
-            $message .= ' — last: ' . basename($safeLabel);
+            $message .= ' — ' . ('pre_generating_concepts' === $phase ? $safeLabel : 'last: ' . basename($safeLabel));
         }
 
         return $message;
