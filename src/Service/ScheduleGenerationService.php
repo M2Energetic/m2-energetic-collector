@@ -89,6 +89,7 @@ class ScheduleGenerationService
                 $this->notifyProgress($progressCallback, $jobId, 'creating_schedule_job');
                 $job = $this->apiClient->createScheduleJob(bin2hex(random_bytes(16)));
                 $jobId = $this->requireJobId($job);
+                $this->notifyProgress($progressCallback, $jobId, 'schedule_job_created', $job);
                 if (($job['status'] ?? null) === 'awaiting_upload') {
                     $uploadUrl = $job['upload_url'] ?? null;
                     $uploadMethod = $job['upload_method'] ?? null;
@@ -249,7 +250,7 @@ class ScheduleGenerationService
             'status' => $job['status'] ?? null,
             'phase' => 'completed' === ($job['status'] ?? null)
                 ? 'worker_complete'
-                : ($progress['phase'] ?? $phase),
+                : ('schedule_job_created' === $phase ? $phase : ($progress['phase'] ?? $phase)),
             'completed' => $progress['completed'] ?? null,
             'total' => $progress['total'] ?? null,
             'last_completed_item' => $progress['last_completed_item'] ?? null,

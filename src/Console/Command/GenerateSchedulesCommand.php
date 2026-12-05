@@ -104,6 +104,19 @@ class GenerateSchedulesCommand extends Command
                 $completed = $progress['completed'] ?? null;
                 $total = $progress['total'] ?? null;
                 $lastCompletedItem = $progress['last_completed_item'] ?? null;
+                $progressJobId = $progress['job_id'] ?? null;
+                if ('schedule_job_created' === $phase
+                    && is_string($progressJobId)
+                    && '' !== $progressJobId
+                ) {
+                    if (null !== $progressBar && $output->isDecorated()) {
+                        $progressBar->clear();
+                    }
+                    $output->writeln('Schedule job created: ' . $progressJobId);
+                    $output->writeln(
+                        'Resume with: bin/magento ' . self::COMMAND_NAME . ' ' . $progressJobId
+                    );
+                }
                 $message = $this->progressMessage($phase, $completed, $total, $lastCompletedItem);
 
                 if (is_int($completed) && is_int($total) && $total > 0) {
@@ -226,6 +239,7 @@ class GenerateSchedulesCommand extends Command
         $messages = [
             'compressing_samples' => 'Compressing samples',
             'creating_schedule_job' => 'Creating schedule job',
+            'schedule_job_created' => 'Schedule job created',
             'uploading_samples' => 'Uploading samples',
             'awaiting_upload' => 'Waiting for sample upload',
             'queued' => 'Waiting for a worker',
@@ -266,7 +280,7 @@ class GenerateSchedulesCommand extends Command
         }
 
         $progressBarReflection = new \ReflectionClass($className);
-        foreach (['setMaxSteps', 'setProgress'] as $methodName) {
+        foreach (['clear', 'setMaxSteps', 'setProgress'] as $methodName) {
             if (!$progressBarReflection->hasMethod($methodName)
                 || !$progressBarReflection->getMethod($methodName)->isPublic()
             ) {
