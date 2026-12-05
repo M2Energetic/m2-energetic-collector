@@ -134,7 +134,7 @@ class GenerateSchedulesCommand extends Command
                             $elapsed = microtime(true) - $conceptProgressStartedAt['at'];
                             $units = $completed - $conceptProgressStartedAt['completed'];
                             $etaSeconds = (int) round($elapsed / $units * ($total - $completed));
-                            $message .= sprintf(' (ETA %s, approximate)', $this->formatDuration($etaSeconds));
+                            $message .= sprintf(' (ETA %s)', $this->formatDuration($etaSeconds));
                             $conceptProgressStartedAt = ['at' => microtime(true), 'completed' => $completed];
                         }
                     } elseif ('processing_samples' === $phase) {
