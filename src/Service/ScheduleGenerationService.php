@@ -48,7 +48,8 @@ class ScheduleGenerationService
 
     public function generate(
         $jobId = null,
-        ?callable $progressCallback = null
+        ?callable $progressCallback = null,
+        ?callable $chargeConfirmationCallback = null
     )
     {
         if (null === $this->configProvider->getApiKey()) {
@@ -64,6 +65,7 @@ class ScheduleGenerationService
             return $this->generateInTemporaryDirectory(
                 $jobId,
                 $progressCallback,
+                $chargeConfirmationCallback,
                 $varPath,
                 $customSchedulePath,
                 $temporaryDirectory
@@ -93,6 +95,7 @@ class ScheduleGenerationService
     private function generateInTemporaryDirectory(
         $jobId,
         ?callable $progressCallback,
+        ?callable $chargeConfirmationCallback,
         $varPath,
         $customSchedulePath,
         $temporaryDirectory
@@ -151,7 +154,17 @@ class ScheduleGenerationService
             try {
                 $initialJob = $this->apiClient->getScheduleJob($jobId);
                 $this->requireMatchingJobId($initialJob, $jobId);
-                if ('queued' === ($initialJob['status'] ?? null)) {
+                if ('awaiting_upload' === ($initialJob['status'] ?? null)
+                    && empty($initialJob['charged'])
+                ) {
+                    if (null === $chargeConfirmationCallback
+                        || !$chargeConfirmationCallback()
+                    ) {
+                        throw new RuntimeException('Charge was not approved; the job was not submitted.');
+                    }
+                    $initialJob = $this->apiClient->completeScheduleJob($jobId);
+                    $this->requireMatchingJobId($initialJob, $jobId);
+                } elseif ('queued' === ($initialJob['status'] ?? null)) {
                     $initialJob = $this->apiClient->completeScheduleJob($jobId);
                     $this->requireMatchingJobId($initialJob, $jobId);
                 }

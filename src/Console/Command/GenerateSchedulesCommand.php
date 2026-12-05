@@ -186,7 +186,17 @@ class GenerateSchedulesCommand extends Command
                     $lastPrintedProgress = $fingerprint;
                 }
             };
-            $result = $this->scheduleGenerationService->generate($jobId, $reportProgress);
+            $result = $this->scheduleGenerationService->generate(
+                $jobId,
+                $reportProgress,
+                function () use ($input, $output) {
+                    if ($input->getOption(self::OPTION_YES)) {
+                        return true;
+                    }
+
+                    return $this->confirmCharge($input, $output);
+                }
+            );
             if (null !== $progressBar) {
                 $progressBar->setFormat('%message%');
                 $progressBar->setMessage('Schedule generation complete');
