@@ -91,11 +91,13 @@ class GenerateSchedulesCommand extends Command
         try {
             $progressBar = $this->createProgressBar($output);
             $sampleProgressStartedAt = null;
+            $conceptProgressStartedAt = null;
             $lastPrintedProgress = null;
             $reportProgress = function (array $progress) use (
                 $output,
                 $progressBar,
                 &$sampleProgressStartedAt,
+                &$conceptProgressStartedAt,
                 &$lastPrintedProgress
             ) {
                 $phase = (string) ($progress['phase'] ?? 'working');
@@ -105,7 +107,25 @@ class GenerateSchedulesCommand extends Command
                 $message = $this->progressMessage($phase, $completed, $total, $lastCompletedItem);
 
                 if (is_int($completed) && is_int($total) && $total > 0) {
-                    if ('processing_samples' !== $phase) {
+                    if ('generating_concepts' === $phase) {
+                        $sampleProgressStartedAt = null;
+                        if ($completed > 0 && null === $conceptProgressStartedAt) {
+                            $conceptProgressStartedAt = ['at' => microtime(true), 'completed' => $completed];
+                        }
+                        if (
+                            $completed >= 4
+                            && $completed < $total
+                            && null !== $conceptProgressStartedAt
+                            && $completed - $conceptProgressStartedAt['completed'] >= 3
+                        ) {
+                            $elapsed = microtime(true) - $conceptProgressStartedAt['at'];
+                            $units = $completed - $conceptProgressStartedAt['completed'];
+                            $etaSeconds = (int) round($elapsed / $units * ($total - $completed));
+                            $message .= sprintf(' (ETA %s, approximate)', $this->formatDuration($etaSeconds));
+                            $conceptProgressStartedAt = ['at' => microtime(true), 'completed' => $completed];
+                        }
+                    } elseif ('processing_samples' === $phase) {
+                        $conceptProgressStartedAt = null;
                         $sampleProgressStartedAt = null;
                     } elseif ($completed > 0 && null === $sampleProgressStartedAt) {
                         $sampleProgressStartedAt = microtime(true);
@@ -114,6 +134,7 @@ class GenerateSchedulesCommand extends Command
                         $progressBar->setMaxSteps($total);
                         $progressBar->setProgress(min($completed, $total));
                     }
+
                     if (
                         'processing_samples' === $phase
                         && $completed >= 2
@@ -125,7 +146,7 @@ class GenerateSchedulesCommand extends Command
                             / ($completed - 1)
                             * ($total - $completed)
                         );
-                        $message .= sprintf(' (approx. %s remaining)', $this->formatDuration($etaSeconds));
+                        $message .= sprintf(' (ETA %s)', $this->formatDuration($etaSeconds));
                     }
                     if (null !== $progressBar) {
                         $progressBar->setFormat('%message% [%bar%] %current%/%max%');
@@ -135,6 +156,7 @@ class GenerateSchedulesCommand extends Command
                         $progressBar->setFormat('%message%');
                     }
                     $sampleProgressStartedAt = null;
+                    $conceptProgressStartedAt = null;
                 }
                 if (null !== $progressBar) {
                     $progressBar->setMessage($message);
@@ -153,6 +175,8 @@ class GenerateSchedulesCommand extends Command
             };
             $result = $this->scheduleGenerationService->generate($jobId, $reportProgress);
             if (null !== $progressBar) {
+                $progressBar->setFormat('%message%');
+                $progressBar->setMessage('Schedule generation complete');
                 $progressBar->finish();
             }
             if (null !== $progressBar && $output->isDecorated()) {
@@ -209,7 +233,7 @@ class GenerateSchedulesCommand extends Command
             'worker_complete' => 'Worker complete',
             'starting_worker' => 'Worker started; waiting for progress',
             'preparing_input' => 'Preparing input',
-            'computing_concepts' => 'Computing concepts',
+            'generating_concepts' => 'Generating concepts',
             'processing_samples' => 'Processing samples',
             'packaging_result' => 'Packaging result',
             'uploading_result' => 'Uploading result',
@@ -228,7 +252,7 @@ class GenerateSchedulesCommand extends Command
         if (is_string($lastCompletedItem) && '' !== $lastCompletedItem) {
             $safeLabel = str_replace(['<', '>'], ['‹', '›'], $lastCompletedItem);
             $safeLabel = preg_replace('/[\x00-\x1F\x7F]|\xC2[\x80-\x9F]/', '', $safeLabel);
-            $message .= ' — last completed: ' . basename($safeLabel);
+            $message .= ' — last: ' . basename($safeLabel);
         }
 
         return $message;
