@@ -127,13 +127,35 @@ class ScheduleGenerationApiClientHttp implements ScheduleGenerationApiClient
 
     public function completeScheduleJob($jobId)
     {
-        return $this->requestJson(
+        $response = $this->requestRaw(
             'POST',
-            '/api/schedules/' . rawurlencode($jobId) . '/complete',
+            $this->apiOrigin . '/api/schedules/' . rawurlencode($jobId) . '/complete',
             '{}',
             [],
+            [200, 201, 202, 503],
+            self::HTTP_TIMEOUT,
             'Schedule job completion'
         );
+        $decoded = json_decode($response['body'], true);
+        if (JSON_ERROR_NONE !== json_last_error() || !is_array($decoded)) {
+            throw new RuntimeException('energetic-web returned invalid JSON.');
+        }
+
+        if (503 === $response['status']) {
+            if (($decoded['job_id'] ?? null) !== $jobId
+                || 'queued' !== ($decoded['status'] ?? null)
+                || 'The job is queued, but dispatch has not been confirmed.' !== ($decoded['message'] ?? null)
+            ) {
+                $message = isset($decoded['message'])
+                    ? (string) $decoded['message']
+                    : 'Schedule job completion returned an unexpected HTTP 503 response.';
+                throw new RuntimeException($message);
+            }
+
+            $decoded['_dispatch_pending'] = true;
+        }
+
+        return $decoded;
     }
 
     public function getScheduleJob($jobId)
