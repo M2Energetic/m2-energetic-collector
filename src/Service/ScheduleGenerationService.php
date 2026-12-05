@@ -57,7 +57,9 @@ class ScheduleGenerationService
         $varPath = $this->directoryList->getPath(DirectoryList::VAR_DIR);
         $customSchedulePath = $varPath . '/' . self::CUSTOM_SCHEDULE_DIRECTORY;
         $temporaryBaseDirectory = $varPath . '/energetic/schedule-generation';
-        $temporaryDirectory = $this->createTemporaryDirectory($temporaryBaseDirectory);
+        $temporaryDirectoryData = $this->createTemporaryDirectory($temporaryBaseDirectory, $varPath . '/energetic');
+        $temporaryDirectory = $temporaryDirectoryData['path'];
+        $temporaryDirectoryLock = $temporaryDirectoryData['lock'];
         try {
             return $this->generateInTemporaryDirectory(
                 $jobId,
@@ -67,8 +69,24 @@ class ScheduleGenerationService
                 $temporaryDirectory
             );
         } finally {
-            $this->removeDirectory($temporaryDirectory);
-            $this->removeEmptyDirectory($temporaryBaseDirectory);
+            $parentLock = null;
+            try {
+                $parentLock = $this->openDirectoryLock($varPath . '/energetic/.schedule-generation.lock');
+                flock($temporaryDirectoryLock, LOCK_UN);
+                fclose($temporaryDirectoryLock);
+                $temporaryDirectoryLock = null;
+                $this->removeDirectory($temporaryDirectory);
+                $this->removeEmptyTemporaryDirectoriesLocked($temporaryBaseDirectory);
+            } finally {
+                if (is_resource($parentLock)) {
+                    flock($parentLock, LOCK_UN);
+                    fclose($parentLock);
+                }
+                if (is_resource($temporaryDirectoryLock)) {
+                    flock($temporaryDirectoryLock, LOCK_UN);
+                    fclose($temporaryDirectoryLock);
+                }
+            }
         }
     }
 
@@ -457,17 +475,49 @@ class ScheduleGenerationService
         }
     }
 
-    private function createTemporaryDirectory($basePath)
+    private function createTemporaryDirectory($basePath, $parentPath)
     {
-        $this->ensureDirectory($basePath);
-        do {
-            $temporaryDirectory = $basePath . '/' . bin2hex(random_bytes(8));
-            if (mkdir($temporaryDirectory, 0775)) {
-                return $temporaryDirectory;
-            }
-        } while (is_dir($temporaryDirectory));
+        $this->ensureDirectory($parentPath);
+        $parentLock = $this->openDirectoryLock($parentPath . '/.schedule-generation.lock');
+        try {
+            $this->ensureDirectory($basePath);
+            do {
+                $temporaryDirectory = $basePath . '/' . bin2hex(random_bytes(8));
+                if (mkdir($temporaryDirectory, 0775)) {
+                    $lockPath = $temporaryDirectory . '/.lock';
+                    $lock = fopen($lockPath, 'c');
+                    if (false !== $lock && flock($lock, LOCK_EX | LOCK_NB)) {
+                        return [
+                            'path' => $temporaryDirectory,
+                            'lock' => $lock,
+                        ];
+                    }
+                    if (is_resource($lock)) {
+                        fclose($lock);
+                    }
+                    $this->removeDirectory($temporaryDirectory);
+                    throw new RuntimeException(sprintf('Could not lock directory: %s', $temporaryDirectory));
+                }
+            } while (is_dir($temporaryDirectory));
 
-        throw new RuntimeException(sprintf('Could not create directory: %s', $temporaryDirectory));
+            throw new RuntimeException(sprintf('Could not create directory: %s', $temporaryDirectory));
+        } finally {
+            flock($parentLock, LOCK_UN);
+            fclose($parentLock);
+        }
+    }
+
+    private function openDirectoryLock($path)
+    {
+        $lock = fopen($path, 'c');
+        if (false === $lock || !flock($lock, LOCK_EX)) {
+            if (is_resource($lock)) {
+                fclose($lock);
+            }
+            throw new RuntimeException(sprintf('Could not lock directory: %s', dirname($path)));
+        }
+
+        return $lock;
     }
 
     private function removeDirectory($path)
@@ -489,10 +539,73 @@ class ScheduleGenerationService
         rmdir($path);
     }
 
-    private function removeEmptyDirectory($path)
+    private function removeEmptyTemporaryDirectoriesLocked($path)
     {
-        if (is_dir($path) && !is_link($path)) {
-            @rmdir($path);
+        if (!is_dir($path) || is_link($path)) {
+            return;
+        }
+
+        foreach (new \DirectoryIterator($path) as $entry) {
+            if ($entry->isDot() || !$entry->isDir() || $entry->isLink()) {
+                continue;
+            }
+
+            $directory = $entry->getPathname();
+            $lockPath = $directory . '/.lock';
+            $hadLockFile = is_file($lockPath);
+            $lock = @fopen($lockPath, 'c');
+            if (false === $lock) {
+                continue;
+            }
+            if (!flock($lock, LOCK_EX | LOCK_NB)) {
+                fclose($lock);
+                continue;
+            }
+
+            try {
+                if ($this->containsTemporaryFiles($directory, $lockPath)) {
+                    if (!$hadLockFile) {
+                        @unlink($lockPath);
+                    }
+                    continue;
+                }
+                $this->removeEmptyDirectoriesRecursively($directory);
+                @unlink($lockPath);
+                @rmdir($directory);
+            } finally {
+                flock($lock, LOCK_UN);
+                fclose($lock);
+            }
+        }
+
+        @rmdir($path);
+    }
+
+    private function containsTemporaryFiles($path, $lockPath)
+    {
+        $iterator = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($path, \FilesystemIterator::SKIP_DOTS)
+        );
+        foreach ($iterator as $entry) {
+            if ($entry->isLink() || (!$entry->isDir() && $entry->getPathname() !== $lockPath)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function removeEmptyDirectoriesRecursively($path)
+    {
+        $iterator = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($path, \FilesystemIterator::SKIP_DOTS),
+            \RecursiveIteratorIterator::CHILD_FIRST
+        );
+        foreach ($iterator as $entry) {
+            if (!$entry->isDir() || $entry->isLink()) {
+                continue;
+            }
+            @rmdir($entry->getPathname());
         }
     }
 
