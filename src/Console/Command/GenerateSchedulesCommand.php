@@ -88,6 +88,7 @@ class GenerateSchedulesCommand extends Command
             return 1;
         }
 
+        $progressBar = null;
         try {
             $progressBar = $this->createProgressBar($output);
             $sampleProgressStartedAt = null;
@@ -209,6 +210,10 @@ class GenerateSchedulesCommand extends Command
                 $output->writeln('');
             }
         } catch (Throwable $exception) {
+            if (null !== $progressBar && $output->isDecorated()) {
+                $progressBar->clear();
+                $output->writeln('');
+            }
             if (null !== $exception->getPrevious()) {
                 $output->writeln('<error>Schedule generation failed. ' . $exception->getMessage() . '</error>');
                 return 1;
