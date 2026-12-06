@@ -223,6 +223,7 @@ class GenerateSchedulesCommand extends Command
         }
 
         $output->writeln('<info>Schedule job ' . $result['job_id'] . ' completed. Schedules installed in var/energetic/schedules/custom.</info>');
+        $output->writeln("<info>To use generated custom schedule set energetic => schedule_type => 'custom' in env.php</info>");
 
         return 0;
     }
