@@ -187,6 +187,9 @@ class UrlRequesterCurlService implements UrlRequesterServiceInterface
             CURLOPT_HTTPHEADER => $headers,
             CURLOPT_MAXREDIRS => 5,
             CURLOPT_RETURNTRANSFER => true,
+            // Collection may target local HTTPS endpoints with development certificates.
+            CURLOPT_SSL_VERIFYPEER => false,
+            CURLOPT_SSL_VERIFYHOST => 0,
             CURLOPT_TIMEOUT => UrlRequesterMetadataInterface::INTERNAL_REFRESH_PROCESS_TIMEOUT,
             CURLOPT_USERAGENT => 'M2Energetic',
         ];
@@ -324,6 +327,7 @@ class UrlRequesterCurlService implements UrlRequesterServiceInterface
             'curl',
             '--request',
             'GET',
+            '--insecure',
             '--compressed',
             '--location',
             '--max-redirs',
