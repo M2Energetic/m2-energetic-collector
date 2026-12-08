@@ -315,6 +315,10 @@ class CollectSamplesCommand extends Command
             $output->writeln('<error>Only enabled "block_html" cache type is supported (change it in env.php)</error>');
             return 1;
         }
+        if (($cacheTypes['full_page'] ?? null) != 0) {
+            $output->writeln('<error>Only disabled "full_page" cache type is supported (change it in env.php)</error>');
+            return 1;
+        }
 
         if (null !== $customerId
             && null !== $storeId
