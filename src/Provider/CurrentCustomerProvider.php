@@ -94,6 +94,11 @@ class CurrentCustomerProvider
         return $this->cache;
     }
 
+    public function _resetState(): void
+    {
+        $this->cache = null;
+    }
+
     /**
      * @param int $entityId
      *
