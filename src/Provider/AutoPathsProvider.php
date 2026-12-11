@@ -130,8 +130,6 @@ class AutoPathsProvider
                 array_merge(
                     $homepageProductIds,
                     $collectedProductIds
-                    // TODO: remove
-                    // $collectedProductLinkProductIds
                 )
             ),
         ];

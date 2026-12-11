@@ -401,12 +401,5 @@ class CollectionIteratorPlugin
             && $this->energeticRegistry->has(RegistryMetadataInterface::REQUEST_ATTRIBUTES)
             // exclude artificial collections (they have no SQL select)
             && !(strpos(get_class($subject), self::FRAMEWORK_DATA_COLLECTION_CLASS) === 0);
-            // TODO: remove
-            // && in_array(
-            //     $this->energeticRegistry->get(RegistryMetadataInterface::INSIDE_RENDER_HTML_BLOCK) ?? '',
-            //     ['catalog.product.related', 'product.info.upsell', 'product.info.crosssell']
-            // )
-            // && count($this->energeticRegistry->get(RegistryMetadataInterface::COLLECTED_QUERIES) ?? []) > 100
-            // ;
     }
 }

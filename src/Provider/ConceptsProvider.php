@@ -11,14 +11,12 @@ use PCODE\M2Energetic\Api\RegistryMetadataInterface;
 use PCODE\M2Energetic\Model\Registry as EnergeticRegistry;
 use PCODE\M2Energetic\Model\Util\Sql as EnergeticSqlUtil;
 use PCODE\M2Energetic\Traits\CollectTrait;
-// use PCODE\M2Energetic\Traits\DeferredDependenciesTrait; // TODO: remove
 use PCODE\M2EnergeticCollector\Api\ConceptDTOInterface;
 use PCODE\M2EnergeticCollector\Api\ConceptProviderInterface;
 
 class ConceptsProvider
 {
     use CollectTrait;
-    // use DeferredDependenciesTrait; // TODO: remove
 
     /**
      * @var ResourceConnection

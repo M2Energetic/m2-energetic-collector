@@ -42,10 +42,6 @@ class FlushCachesService
      */
     public function execute()
     {
-        // TODO: remove
-        // shell_exec('printf "FLUSHALL\r\n" | ncat 172.141.0.16 6379');
-        // TODO: remove
-
         foreach ($this->cacheFrontendPool as $cacheFrontend) {
             $backend = $cacheFrontend->getBackend();
             if (is_callable([$backend, 'clear'])) {
