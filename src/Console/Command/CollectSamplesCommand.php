@@ -4,13 +4,7 @@ declare(strict_types=1);
 
 namespace PCODE\M2EnergeticCollector\Console\Command;
 
-use Magento\Customer\Api\Data\CustomerInterface;
-use Magento\Customer\Model\Config\Share as CustomerConfigShare;
-use Magento\Framework\App\Config\ScopeConfigInterface;
-use Magento\Framework\App\ResourceConnection;
-use Magento\Framework\EntityManager\MetadataPool;
 use Magento\Framework\UrlInterface;
-use Magento\Store\Model\ScopeInterface;
 use Magento\Store\Model\StoreManagerInterface;
 use PCODE\M2Energetic\Api\CollectMetadataInterface;
 use PCODE\M2Energetic\Api\ConfigMetadataInterface;
@@ -21,6 +15,8 @@ use PCODE\M2Energetic\Provider\SessionIdProvider as EnergeticSessionIdProvider;
 use PCODE\M2Energetic\Traits\CollectTrait;
 use PCODE\M2Energetic\Traits\DeferredDependenciesTrait;
 use PCODE\M2EnergeticCollector\Provider\ProductsDataByPathsProvider;
+use PCODE\M2EnergeticCollector\Validator\CustomerForStoreValidator;
+use PCODE\M2EnergeticCollector\Validator\StoreHasNoProductRatingsValidator;
 use RuntimeException;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
@@ -28,7 +24,6 @@ use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Yaml\Yaml;
-use Zend_Db_Expr;
 
 class CollectSamplesCommand extends Command
 {
@@ -48,18 +43,12 @@ class CollectSamplesCommand extends Command
     private const OPTION_EXCLUDE_CUSTOMER_VARIATION = 'exclude-customer-variation';
     private const OPTION_AUTO = 'auto';
     private const OPTION_SEED = 'seed';
-    private const CUSTOMER_ACCOUNT_SHARE_SCOPE_WEBSITE = '1';
     private const MAX_SAMPLES_INFO_PRODUCT_IDS = 1000;
 
     /**
      * @var StoreManagerInterface
      */
     private $storeManager;
-
-    /**
-     * @var ScopeConfigInterface
-     */
-    private $scopeConfig;
 
     /**
      * @var EnergeticRegistry
@@ -72,38 +61,36 @@ class CollectSamplesCommand extends Command
     private $energeticConfigProvider;
 
     /**
-     * @var ResourceConnection
-     */
-    private $resourceConnection;
-
-    /**
-     * @var MetadataPool
-     */
-    private $metadataPool;
-
-    /**
      * @var EnergeticSessionIdProvider
      */
     private $energeticSessionIdProvider;
 
+    /**
+     * @var CustomerForStoreValidator
+     */
+    private $customerForStoreValidator;
+
+    /**
+     * @var StoreHasNoProductRatingsValidator
+     */
+    private $storeHasNoProductRatingsValidator;
+
     public function __construct(
         StoreManagerInterface $storeManager,
-        ScopeConfigInterface $scopeConfig,
-        ResourceConnection $resourceConnection,
-        MetadataPool $metadataPool,
         EnergeticRegistry $energeticRegistry,
         EnergeticConfigProvider $energeticConfigProvider,
         EnergeticSessionIdProvider $energeticSessionIdProvider,
+        CustomerForStoreValidator $customerForStoreValidator,
+        StoreHasNoProductRatingsValidator $storeHasNoProductRatingsValidator,
         ?string $name = null
     ) {
         parent::__construct($name);
         $this->storeManager = $storeManager;
-        $this->scopeConfig = $scopeConfig;
-        $this->resourceConnection = $resourceConnection;
-        $this->metadataPool = $metadataPool;
         $this->energeticRegistry = $energeticRegistry;
         $this->energeticConfigProvider = $energeticConfigProvider;
         $this->energeticSessionIdProvider = $energeticSessionIdProvider;
+        $this->customerForStoreValidator = $customerForStoreValidator;
+        $this->storeHasNoProductRatingsValidator = $storeHasNoProductRatingsValidator;
     }
 
     /**
@@ -322,7 +309,7 @@ class CollectSamplesCommand extends Command
 
         if (null !== $customerId
             && null !== $storeId
-            && !$this->validateCustomerForStore(
+            && !$this->customerForStoreValidator->execute(
                 $customerId,
                 $storeId,
                 '--store-id',
@@ -333,7 +320,7 @@ class CollectSamplesCommand extends Command
         }
         if (null !== $hyvaCustomerId
             && null !== $hyvaStoreId
-            && !$this->validateCustomerForStore(
+            && !$this->customerForStoreValidator->execute(
                 $hyvaCustomerId,
                 $hyvaStoreId,
                 '--hyva-store-id',
@@ -418,7 +405,7 @@ class CollectSamplesCommand extends Command
                     return 1;
                 }
 
-                $this->warnIfStoreHasNoProductRatings($storeId, $output);
+                $this->storeHasNoProductRatingsValidator->execute($storeId, $output);
             }
 
             $hyvaPaths = [];
@@ -439,7 +426,7 @@ class CollectSamplesCommand extends Command
                     return 1;
                 }
 
-                $this->warnIfStoreHasNoProductRatings($hyvaStoreId, $output);
+                $this->storeHasNoProductRatingsValidator->execute($hyvaStoreId, $output);
             }
         } else {
             if ($storeId) {
@@ -926,87 +913,6 @@ EOT
     }
 
     /**
-     * @param int $customerId
-     * @param int $storeId
-     * @param string $optionName
-     * @param OutputInterface $output
-     *
-     * @return bool
-     */
-    private function validateCustomerForStore(
-        $customerId,
-        $storeId,
-        $optionName,
-        OutputInterface $output
-    ) {
-        $store = $this->storeManager->getStore($storeId);
-        $storeWebsiteId = (int) $store->getWebsiteId();
-
-        $customer = $this->findCustomerForValidation($customerId);
-        if (!$customer) {
-            $output->writeln('<error>Customer ID does not exist: ' . $customerId . '</error>');
-            return false;
-        }
-
-        $customerWebsiteId = (int) $customer['website_id'];
-        $shareScope = (string) $this->scopeConfig->getValue(
-            CustomerConfigShare::XML_PATH_CUSTOMER_ACCOUNT_SHARE,
-            ScopeInterface::SCOPE_STORE,
-            $storeId
-        );
-
-        if (self::CUSTOMER_ACCOUNT_SHARE_SCOPE_WEBSITE === $shareScope
-            && $customerWebsiteId !== $storeWebsiteId
-        ) {
-            $output->writeln(
-                sprintf(
-                    '<error>Customer ID %d belongs to website ID %d, but store ID %d belongs to website ID %d. '
-                    . 'Use a customer from the same website, change %s, or omit --customer-id.</error>',
-                    $customerId,
-                    $customerWebsiteId,
-                    $storeId,
-                    $storeWebsiteId,
-                    $optionName
-
-                )
-            );
-            return false;
-        }
-
-        return true;
-    }
-
-    /**
-     * @param int $customerId
-     *
-     * @return array|null
-     */
-    private function findCustomerForValidation($customerId)
-    {
-        $connection = $this->resourceConnection->getConnection();
-        $metadata = $this->metadataPool->getMetadata(CustomerInterface::class);
-
-        $select = $connection->select()
-            ->from(
-                $metadata->getEntityTable(),
-                [
-                    'entity_id' => $metadata->getIdentifierField(),
-                    CustomerInterface::WEBSITE_ID,
-                ]
-            )
-            ->where($metadata->getIdentifierField() . ' = :customer_id');
-
-        $row = $connection->fetchRow(
-            (string) $select,
-            [
-                ':customer_id' => (int) $customerId,
-            ]
-        );
-
-        return $row ?: null;
-    }
-
-    /**
      * Validate that user-supplied --path values do not reference products
      * that appear on the homepage. If any path maps to a homepage product ID,
      * return an error message; otherwise return null.
@@ -1052,52 +958,6 @@ EOT
         }
 
         return null;
-    }
-
-    /**
-     * @param int $storeId
-     * @param OutputInterface $output
-     *
-     * @return void
-     */
-    private function warnIfStoreHasNoProductRatings($storeId, OutputInterface $output)
-    {
-        $connection = $this->resourceConnection->getConnection();
-
-        $select = $connection->select()
-            ->from(
-                ['main_table' => $this->resourceConnection->getTableName('rating')],
-                ['rating_count' => new Zend_Db_Expr('COUNT(*)')]
-            )
-            ->join(
-                ['rating_entity' => $this->resourceConnection->getTableName('rating_entity')],
-                'main_table.entity_id = rating_entity.entity_id',
-                []
-            )
-            ->join(
-                ['rating_store' => $this->resourceConnection->getTableName('rating_store')],
-                'main_table.rating_id = rating_store.rating_id',
-                []
-            )
-            ->where('rating_store.store_id = :store_id')
-            ->where('main_table.is_active = :is_active')
-            ->where('rating_entity.entity_code = :rating_entity_code');
-
-        if (
-            (int) $connection->fetchOne(
-                (string) $select,
-                [
-                    ':store_id' => (int) $storeId,
-                    ':is_active' => 1,
-                    ':rating_entity_code' => 'product',
-                ]
-            ) === 0
-        ) {
-            $output->writeln(
-                '<comment>Selected store has no active product ratings; '
-                . 'review rating option queries may be absent from samples.</comment>'
-            );
-        }
     }
 
     private function writeMetadataTablesInfo()
