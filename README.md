@@ -6,7 +6,7 @@ This is utility module for main [`pcode/m2-energetic` module](https://github.com
 
 ## Requirements
 
-- PHP 7.1–8.5+
+- PHP 8.2–8.5+
 
 ## Compatibility
 
