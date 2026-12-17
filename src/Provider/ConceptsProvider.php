@@ -42,7 +42,7 @@ class ConceptsProvider
         ResourceConnection $resourceConnection,
         EnergeticRegistry $energeticRegistry,
         EnergeticSqlUtil $energeticSqlUtil,
-        array $pool
+        array $pool = []
     ) {
         $this->resourceConnection = $resourceConnection;
         $this->energeticRegistry = $energeticRegistry;
