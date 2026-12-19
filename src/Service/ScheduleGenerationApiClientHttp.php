@@ -9,7 +9,7 @@ use RuntimeException;
 
 class ScheduleGenerationApiClientHttp implements ScheduleGenerationApiClient
 {
-    private const API_ORIGIN = 'https://energetic.pczerkas.info';
+    private const API_ORIGIN = 'https://energetic.scors.net';
     private const HTTP_TIMEOUT = 30;
     private const DOWNLOAD_TIMEOUT = 300;
     private const MAX_RESULT_ARCHIVE_BYTES = 100 * 1024 * 1024;
