@@ -246,7 +246,8 @@ class GenerateSchedulesCommand extends Command
     private function confirmCharge(InputInterface $input, OutputInterface $output)
     {
         $question = new ConfirmationQuestion(
-            'This request will charge $10.00 if accepted. Continue? [y/N] ',
+            'Get credits at https://energetic.scors.net '
+            . 'This request will charge $10.00 if accepted. Continue? [y/N] ',
             false
         );
 
