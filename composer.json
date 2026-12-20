@@ -8,7 +8,7 @@
     "require": {
         "ext-zip": "*",
         "php": ">=7.1",
-        "pcode/m2-energetic": "*"
+        "pcode/m2-energetic": "^1.0"
     },
     "require-dev": {
         "phpunit/phpunit": ">=6.2.0 <13.0.0"
