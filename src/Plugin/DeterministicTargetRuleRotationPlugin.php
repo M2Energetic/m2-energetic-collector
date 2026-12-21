@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace PCODE\M2EnergeticCollector\Plugin;
+namespace Energetic\M2EnergeticCollector\Plugin;
 
-use PCODE\M2Energetic\Model\Registry;
-use PCODE\M2Energetic\Traits\CollectTrait;
+use Energetic\M2Energetic\Model\Registry;
+use Energetic\M2Energetic\Traits\CollectTrait;
 
 class DeterministicTargetRuleRotationPlugin
 {

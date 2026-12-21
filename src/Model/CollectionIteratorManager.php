@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace PCODE\M2EnergeticCollector\Model;
+namespace Energetic\M2EnergeticCollector\Model;
 
 use ArrayIterator;
-use PCODE\M2Energetic\Model\Registry;
-use PCODE\M2Energetic\Traits\DeferredAssertTrait;
-use PCODE\M2EnergeticCollector\Model\IteratorInterceptor;
+use Energetic\M2Energetic\Model\Registry;
+use Energetic\M2Energetic\Traits\DeferredAssertTrait;
+use Energetic\M2EnergeticCollector\Model\IteratorInterceptor;
 
 class CollectionIteratorManager
 {

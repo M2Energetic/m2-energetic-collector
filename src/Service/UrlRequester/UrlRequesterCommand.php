@@ -4,16 +4,16 @@ declare(strict_types=1);
 
 // phpcs:disable Magento2.Security.Superglobal.SuperglobalUsageWarning
 
-namespace PCODE\M2EnergeticCollector\Service\UrlRequester;
+namespace Energetic\M2EnergeticCollector\Service\UrlRequester;
 
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
-use PCODE\M2Energetic\Api\ConfigMetadataInterface;
-use PCODE\M2Energetic\Provider\ConfigProvider;
-use PCODE\M2Energetic\Traits\DeferredDependenciesTrait;
+use Energetic\M2Energetic\Api\ConfigMetadataInterface;
+use Energetic\M2Energetic\Provider\ConfigProvider;
+use Energetic\M2Energetic\Traits\DeferredDependenciesTrait;
 
 class UrlRequesterCommand extends Command
 {

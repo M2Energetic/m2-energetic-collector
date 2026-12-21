@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace PCODE\M2EnergeticCollector\Service;
+namespace Energetic\M2EnergeticCollector\Service;
 
 use Magento\Framework\App\Cache\Frontend\Pool as CacheFrontendPool;
-use PCODE\M2Energetic\Model\Registry;
-use PCODE\M2Energetic\Provider\ConfigProvider;
-use PCODE\M2Energetic\Traits\DeferredAssertTrait;
+use Energetic\M2Energetic\Model\Registry;
+use Energetic\M2Energetic\Provider\ConfigProvider;
+use Energetic\M2Energetic\Traits\DeferredAssertTrait;
 
 class FlushCachesService
 {

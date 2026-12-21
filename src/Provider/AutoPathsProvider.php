@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace PCODE\M2EnergeticCollector\Provider;
+namespace Energetic\M2EnergeticCollector\Provider;
 
-use PCODE\M2Energetic\Api\CollectMetadataInterface;
-use PCODE\M2Energetic\Model\Registry as EnergeticRegistry;
-use PCODE\M2Energetic\Provider\ProductLinkProductIdsProvider;
-use PCODE\M2Energetic\Traits\CollectTrait;
-use PCODE\M2Energetic\Traits\DeferredDependenciesTrait;
+use Energetic\M2Energetic\Api\CollectMetadataInterface;
+use Energetic\M2Energetic\Model\Registry as EnergeticRegistry;
+use Energetic\M2Energetic\Provider\ProductLinkProductIdsProvider;
+use Energetic\M2Energetic\Traits\CollectTrait;
+use Energetic\M2Energetic\Traits\DeferredDependenciesTrait;
 use Symfony\Component\Console\Output\OutputInterface;
 
 class AutoPathsProvider

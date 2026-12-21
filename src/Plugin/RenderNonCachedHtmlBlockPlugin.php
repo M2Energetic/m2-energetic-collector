@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace PCODE\M2EnergeticCollector\Plugin;
+namespace Energetic\M2EnergeticCollector\Plugin;
 
 use Magento\Framework\View\Layout;
-use PCODE\M2Energetic\Api\ConfigMetadataInterface;
-use PCODE\M2Energetic\Api\RegistryMetadataInterface;
-use PCODE\M2Energetic\Model\Registry;
-use PCODE\M2Energetic\Provider\ConfigProvider;
-use PCODE\M2Energetic\Traits\CollectTrait;
-use PCODE\M2Energetic\Traits\DeferredDependenciesTrait;
+use Energetic\M2Energetic\Api\ConfigMetadataInterface;
+use Energetic\M2Energetic\Api\RegistryMetadataInterface;
+use Energetic\M2Energetic\Model\Registry;
+use Energetic\M2Energetic\Provider\ConfigProvider;
+use Energetic\M2Energetic\Traits\CollectTrait;
+use Energetic\M2Energetic\Traits\DeferredDependenciesTrait;
 
 class RenderNonCachedHtmlBlockPlugin
 {

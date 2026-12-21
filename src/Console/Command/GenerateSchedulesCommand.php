@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace PCODE\M2EnergeticCollector\Console\Command;
+namespace Energetic\M2EnergeticCollector\Console\Command;
 
 use Magento\Framework\App\Filesystem\DirectoryList;
-use PCODE\M2Energetic\Provider\ConfigProvider;
-use PCODE\M2EnergeticCollector\Service\ScheduleGenerationService;
+use Energetic\M2Energetic\Provider\ConfigProvider;
+use Energetic\M2EnergeticCollector\Service\ScheduleGenerationService;
 use Throwable;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;

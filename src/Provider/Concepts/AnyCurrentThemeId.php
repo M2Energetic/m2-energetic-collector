@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace PCODE\M2EnergeticCollector\Provider\Concepts;
+namespace Energetic\M2EnergeticCollector\Provider\Concepts;
 
-use PCODE\M2EnergeticCollector\Api\ConceptDTOInterface;
-use PCODE\M2EnergeticCollector\Api\ConceptDTOInterfaceFactory;
-use PCODE\M2EnergeticCollector\Api\ConceptProviderInterface;
+use Energetic\M2EnergeticCollector\Api\ConceptDTOInterface;
+use Energetic\M2EnergeticCollector\Api\ConceptDTOInterfaceFactory;
+use Energetic\M2EnergeticCollector\Api\ConceptProviderInterface;
 
 class AnyCurrentThemeId implements ConceptProviderInterface
 {

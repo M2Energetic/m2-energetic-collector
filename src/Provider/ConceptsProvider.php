@@ -2,17 +2,17 @@
 
 declare(strict_types=1);
 
-namespace PCODE\M2EnergeticCollector\Provider;
+namespace Energetic\M2EnergeticCollector\Provider;
 
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\DB\Adapter\AdapterInterface;
 use Magento\Framework\Exception\LocalizedException;
-use PCODE\M2Energetic\Api\RegistryMetadataInterface;
-use PCODE\M2Energetic\Model\Registry as EnergeticRegistry;
-use PCODE\M2Energetic\Model\Util\Sql as EnergeticSqlUtil;
-use PCODE\M2Energetic\Traits\CollectTrait;
-use PCODE\M2EnergeticCollector\Api\ConceptDTOInterface;
-use PCODE\M2EnergeticCollector\Api\ConceptProviderInterface;
+use Energetic\M2Energetic\Api\RegistryMetadataInterface;
+use Energetic\M2Energetic\Model\Registry as EnergeticRegistry;
+use Energetic\M2Energetic\Model\Util\Sql as EnergeticSqlUtil;
+use Energetic\M2Energetic\Traits\CollectTrait;
+use Energetic\M2EnergeticCollector\Api\ConceptDTOInterface;
+use Energetic\M2EnergeticCollector\Api\ConceptProviderInterface;
 
 class ConceptsProvider
 {

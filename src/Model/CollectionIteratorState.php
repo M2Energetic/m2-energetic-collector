@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace PCODE\M2EnergeticCollector\Model;
+namespace Energetic\M2EnergeticCollector\Model;
 
 class CollectionIteratorState
 {

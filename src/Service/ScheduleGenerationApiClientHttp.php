@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace PCODE\M2EnergeticCollector\Service;
+namespace Energetic\M2EnergeticCollector\Service;
 
-use PCODE\M2Energetic\Provider\ConfigProvider;
+use Energetic\M2Energetic\Provider\ConfigProvider;
 use RuntimeException;
 
 class ScheduleGenerationApiClientHttp implements ScheduleGenerationApiClient

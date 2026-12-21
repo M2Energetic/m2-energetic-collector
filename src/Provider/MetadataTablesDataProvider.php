@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace PCODE\M2EnergeticCollector\Provider;
+namespace Energetic\M2EnergeticCollector\Provider;
 
 use Magento\Framework\App\ResourceConnection;
-use PCODE\M2Energetic\Api\RegistryMetadataInterface;
-use PCODE\M2Energetic\Model\Registry as EnergeticRegistry;
-use PCODE\M2Energetic\Model\Util\Sql as EnergeticSqlUtil;
-use PCODE\M2Energetic\Traits\CollectTrait;
-use PCODE\M2Energetic\Traits\DeferredDependenciesTrait;
-use PCODE\M2EnergeticCollector\Api\MetadataTablesInterface;
+use Energetic\M2Energetic\Api\RegistryMetadataInterface;
+use Energetic\M2Energetic\Model\Registry as EnergeticRegistry;
+use Energetic\M2Energetic\Model\Util\Sql as EnergeticSqlUtil;
+use Energetic\M2Energetic\Traits\CollectTrait;
+use Energetic\M2Energetic\Traits\DeferredDependenciesTrait;
+use Energetic\M2EnergeticCollector\Api\MetadataTablesInterface;
 
 class MetadataTablesDataProvider
 {

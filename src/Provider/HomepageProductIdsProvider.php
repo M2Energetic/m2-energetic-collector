@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace PCODE\M2EnergeticCollector\Provider;
+namespace Energetic\M2EnergeticCollector\Provider;
 
 use Magento\Framework\App\Cache\Frontend\Pool as CacheFrontendPool;
-use PCODE\M2Energetic\Model\Registry as EnergeticRegistry;
-use PCODE\M2Energetic\Traits\CollectTrait;
-use PCODE\M2EnergeticCollector\Traits\UrlRequesterTrait;
+use Energetic\M2Energetic\Model\Registry as EnergeticRegistry;
+use Energetic\M2Energetic\Traits\CollectTrait;
+use Energetic\M2EnergeticCollector\Traits\UrlRequesterTrait;
 
 class HomepageProductIdsProvider
 {

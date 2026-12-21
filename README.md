@@ -2,7 +2,7 @@
 
 ![Magento 2 Energetic](media/M2Energetic.png)
 
-This is utility module for main [`pcode/m2-energetic` module](https://github.com/M2Energetic/m2-energetic). You only need this module in non-production (development) Magento 2 installation, which mirrors your production code and when your project is feature-rich with extensive functionality on product pages. In other words it applies when you have a large list of SQL queries executed on PDP (product detail page).
+This is utility module for main [`energetic/m2-energetic` module](https://github.com/M2Energetic/m2-energetic). You only need this module in non-production (development) Magento 2 installation, which mirrors your production code and when your project is feature-rich with extensive functionality on product pages. In other words it applies when you have a large list of SQL queries executed on PDP (product detail page).
 
 ## Requirements
 
@@ -21,8 +21,8 @@ This is utility module for main [`pcode/m2-energetic` module](https://github.com
 From your Magento root directory, run:
 
 ```bash
-composer require pcode/m2-energetic-collector
-bin/magento module:enable PCODE_M2EnergeticCollector
+composer require energetic/m2-energetic-collector
+bin/magento module:enable Energetic_M2EnergeticCollector
 bin/magento setup:upgrade
 bin/magento cache:flush
 ```

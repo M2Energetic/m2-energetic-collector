@@ -4,19 +4,19 @@ declare(strict_types=1);
 
 // phpcs:disable Magento2.Functions.DiscouragedFunction.Discouraged
 
-namespace PCODE\M2EnergeticCollector\Service\UrlRequester;
+namespace Energetic\M2EnergeticCollector\Service\UrlRequester;
 
 use Magento\Framework\App\State;
 use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\UrlInterface;
 use Magento\Store\Model\StoreManagerInterface;
-use PCODE\M2Energetic\Api\EnergeticHeaderMetadataInterface;
-use PCODE\M2Energetic\Api\UrlRequesterMetadataInterface;
-use PCODE\M2Energetic\Provider\ConfigProvider as EnergeticConfigProvider;
-use PCODE\M2Energetic\Provider\SessionIdProvider as EnergeticSessionIdProvider;
-use PCODE\M2Energetic\Traits\DeferredAssertTrait;
-use PCODE\M2EnergeticCollector\Api\UrlRequesterServiceInterface;
-use PCODE\M2EnergeticCollector\Traits\UrlRequesterTrait;
+use Energetic\M2Energetic\Api\EnergeticHeaderMetadataInterface;
+use Energetic\M2Energetic\Api\UrlRequesterMetadataInterface;
+use Energetic\M2Energetic\Provider\ConfigProvider as EnergeticConfigProvider;
+use Energetic\M2Energetic\Provider\SessionIdProvider as EnergeticSessionIdProvider;
+use Energetic\M2Energetic\Traits\DeferredAssertTrait;
+use Energetic\M2EnergeticCollector\Api\UrlRequesterServiceInterface;
+use Energetic\M2EnergeticCollector\Traits\UrlRequesterTrait;
 
 class UrlRequesterCurlService implements UrlRequesterServiceInterface
 {

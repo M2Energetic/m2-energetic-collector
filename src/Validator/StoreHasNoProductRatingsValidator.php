@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace PCODE\M2EnergeticCollector\Validator;
+namespace Energetic\M2EnergeticCollector\Validator;
 
 use Magento\Framework\App\ResourceConnection;
 use Symfony\Component\Console\Output\OutputInterface;

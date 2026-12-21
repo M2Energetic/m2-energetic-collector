@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace PCODE\M2EnergeticCollector\Traits;
+namespace Energetic\M2EnergeticCollector\Traits;
 
-use PCODE\M2Energetic\Api\EnergeticHeaderMetadataInterface;
-use PCODE\M2Energetic\Api\UrlRequesterMetadataInterface;
-use PCODE\M2Energetic\Traits\DeferredDependenciesTrait;
-use PCODE\M2Energetic\Traits\EnergeticHeaderTrait;
+use Energetic\M2Energetic\Api\EnergeticHeaderMetadataInterface;
+use Energetic\M2Energetic\Api\UrlRequesterMetadataInterface;
+use Energetic\M2Energetic\Traits\DeferredDependenciesTrait;
+use Energetic\M2Energetic\Traits\EnergeticHeaderTrait;
 
 trait UrlRequesterTrait
 {

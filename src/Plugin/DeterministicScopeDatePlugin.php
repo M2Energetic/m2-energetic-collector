@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace PCODE\M2EnergeticCollector\Plugin;
+namespace Energetic\M2EnergeticCollector\Plugin;
 
 use DateTime;
 use DateTimeZone;
 use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Framework\Stdlib\DateTime\Timezone;
-use PCODE\M2Energetic\Api\RegistryMetadataInterface;
-use PCODE\M2Energetic\Model\Registry;
-use PCODE\M2Energetic\Traits\CollectTrait;
+use Energetic\M2Energetic\Api\RegistryMetadataInterface;
+use Energetic\M2Energetic\Model\Registry;
+use Energetic\M2Energetic\Traits\CollectTrait;
 
 class DeterministicScopeDatePlugin
 {

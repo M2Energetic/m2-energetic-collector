@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace PCODE\M2EnergeticCollector\Model;
+namespace Energetic\M2EnergeticCollector\Model;
 
-use PCODE\M2EnergeticCollector\Api\ConceptDTOInterface;
+use Energetic\M2EnergeticCollector\Api\ConceptDTOInterface;
 
 class ConceptDTO implements ConceptDTOInterface
 {

@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 // phpcs:disable Magento2.Functions.DiscouragedFunction.Discouraged
 
-namespace PCODE\M2EnergeticCollector\Provider;
+namespace Energetic\M2EnergeticCollector\Provider;
 
 use Magento\Framework\UrlInterface;
 use Magento\Store\Model\StoreManagerInterface;
-use PCODE\M2Energetic\Model\Registry;
-use PCODE\M2Energetic\Provider\ConfigProvider;
-use PCODE\M2Energetic\Traits\DeferredAssertTrait;
+use Energetic\M2Energetic\Model\Registry;
+use Energetic\M2Energetic\Provider\ConfigProvider;
+use Energetic\M2Energetic\Traits\DeferredAssertTrait;
 
 class HomePageUrlProvider
 {

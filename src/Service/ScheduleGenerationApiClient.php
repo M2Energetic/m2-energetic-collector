@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace PCODE\M2EnergeticCollector\Service;
+namespace Energetic\M2EnergeticCollector\Service;
 
 interface ScheduleGenerationApiClient
 {

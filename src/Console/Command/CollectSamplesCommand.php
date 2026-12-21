@@ -2,21 +2,21 @@
 
 declare(strict_types=1);
 
-namespace PCODE\M2EnergeticCollector\Console\Command;
+namespace Energetic\M2EnergeticCollector\Console\Command;
 
 use Magento\Framework\UrlInterface;
 use Magento\Store\Model\StoreManagerInterface;
-use PCODE\M2Energetic\Api\CollectMetadataInterface;
-use PCODE\M2Energetic\Api\ConfigMetadataInterface;
-use PCODE\M2Energetic\Api\UrlRequesterMetadataInterface;
-use PCODE\M2Energetic\Model\Registry as EnergeticRegistry;
-use PCODE\M2Energetic\Provider\ConfigProvider as EnergeticConfigProvider;
-use PCODE\M2Energetic\Provider\SessionIdProvider as EnergeticSessionIdProvider;
-use PCODE\M2Energetic\Traits\CollectTrait;
-use PCODE\M2Energetic\Traits\DeferredDependenciesTrait;
-use PCODE\M2EnergeticCollector\Provider\ProductsDataByPathsProvider;
-use PCODE\M2EnergeticCollector\Validator\CustomerForStoreValidator;
-use PCODE\M2EnergeticCollector\Validator\StoreHasNoProductRatingsValidator;
+use Energetic\M2Energetic\Api\CollectMetadataInterface;
+use Energetic\M2Energetic\Api\ConfigMetadataInterface;
+use Energetic\M2Energetic\Api\UrlRequesterMetadataInterface;
+use Energetic\M2Energetic\Model\Registry as EnergeticRegistry;
+use Energetic\M2Energetic\Provider\ConfigProvider as EnergeticConfigProvider;
+use Energetic\M2Energetic\Provider\SessionIdProvider as EnergeticSessionIdProvider;
+use Energetic\M2Energetic\Traits\CollectTrait;
+use Energetic\M2Energetic\Traits\DeferredDependenciesTrait;
+use Energetic\M2EnergeticCollector\Provider\ProductsDataByPathsProvider;
+use Energetic\M2EnergeticCollector\Validator\CustomerForStoreValidator;
+use Energetic\M2EnergeticCollector\Validator\StoreHasNoProductRatingsValidator;
 use RuntimeException;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
