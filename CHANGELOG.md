@@ -5,4 +5,4 @@
 
 ### Full Changelog
 
-<https://github.com/M2Energetic/m2-energetic-collector/commits/1.0.1>
+<https://github.com/EnergeticSQL/m2-energetic-collector/commits/1.0.1>

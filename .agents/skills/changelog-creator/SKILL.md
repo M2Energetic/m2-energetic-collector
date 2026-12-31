@@ -99,7 +99,7 @@ Format the entry following the existing `CHANGELOG.md` style:
 
 ### Full Changelog
 
-<https://github.com/M2Energetic/m2-energetic-collector/compare/<latest_tag>...<new_version>>
+<https://github.com/EnergeticSQL/m2-energetic-collector/compare/<latest_tag>...<new_version>>
 ```
 
 The existing `CHANGELOG.md` starts with `<!-- markdownlint-disable MD024 -->`
@@ -137,7 +137,7 @@ commit, remote synchronization, and clean working tree.
 User says:
 
 <!-- markdownlint-disable-next-line MD034 -->
-> based on https://github.com/M2Energetic/m2-energetic-collector/compare/1.0.0...main
+> based on https://github.com/EnergeticSQL/m2-energetic-collector/compare/1.0.0...main
 > prepare a new entry for M2EnergeticCollector CHANGELOG.md
 > version 1.1.0
 > print it here only, do not modify any files, do not push
